@@ -386,6 +386,13 @@ export const LED_PATTERNS = {
 // ĐẦY ĐỦ BỘ KHỐI LỆNH CHỮ (WORD BLOCKS) TỪ TRANG https://spike.legoeducation.com/prime/project
 // Từng khối lệnh đều là 1 phần tử độc lập đúng thứ tự chuẩn của LEGO Education SPIKE
 // =========================================================================================
+// Ngữ cảnh sinh mã Python: khi chương trình có khối "set movement speed" thì mọi lệnh di chuyển dùng biến movement_speed
+let PY_USE_SPEED_VAR = false;
+const pyVel = (sign = 1) => (PY_USE_SPEED_VAR ? (sign < 0 ? '-movement_speed' : 'movement_speed') : String(500 * sign));
+// Nốt MIDI → tần số Hz (A4 = nốt 69 = 440 Hz)
+const pyIdent = (n) => String(n || 'MyBlock').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1');
+const pyFreq = (n) => Math.round(440 * 2 ** ((Number(n) - 69) / 12));
+
 export const BLOCK_DEFINITIONS = {
   // ================= 1. MOTORS (MÀU XANH DƯƠNG #0090FF - MỤC 1.1 -> 1.7) =================
   motor_run_for_duration: {
@@ -399,7 +406,8 @@ export const BLOCK_DEFINITIONS = {
     defaultParams: { port: 'A', direction: 'clockwise', value: 1, unit: 'rotations' },
     pythonTemplate: (p) => {
       const sign = p.direction === 'clockwise' ? 1 : -1;
-      const deg = p.unit === 'rotations' ? Math.round(p.value * 360) : p.unit === 'degrees' ? p.value : Math.round(p.value * 360);
+      if (p.unit === 'seconds') return `await motor.run_for_time(port.${p.port}, ${Math.round(p.value * 1000)}, ${750 * sign})`;
+      const deg = p.unit === 'degrees' ? p.value : Math.round(p.value * 360);
       return `await motor.run_for_degrees(port.${p.port}, ${deg * sign}, 750)`;
     }
   },
@@ -412,7 +420,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Đưa động cơ đến vị trí (Motor Go to Position)',
     description: 'Đưa động cơ đến một vị trí tuyệt đối từ 0 đến 359 độ theo đường ngắn nhất (shortest path), chiều kim đồng hồ hoặc ngược chiều kim đồng hồ.',
     defaultParams: { port: 'A', direction: 'shortest path', position: 0 },
-    pythonTemplate: (p) => `await motor.run_to_absolute_position(port.${p.port}, ${p.position}, 750)`
+    pythonTemplate: (p) => `await motor.run_to_absolute_position(port.${p.port}, ${p.position}, 750${p.direction === 'clockwise' ? ', direction=motor.CLOCKWISE' : p.direction === 'counterclockwise' ? ', direction=motor.COUNTERCLOCKWISE' : ''})`
   },
   motor_start: {
     category: 'motors',
@@ -484,8 +492,9 @@ export const BLOCK_DEFINITIONS = {
     defaultParams: { direction: 'forward', value: 10, unit: 'rotations' },
     pythonTemplate: (p) => {
       const sign = p.direction === 'forward' ? 1 : -1;
+      if (p.unit === 'seconds') return `await motor_pair.move_for_time(motor_pair.PAIR_1, ${Math.round(p.value * 1000)}, 0, velocity=${pyVel(sign)})`;
       const deg = p.unit === 'cm' ? Math.round(p.value * 20.5) : p.unit === 'rotations' ? Math.round(p.value * 360) : p.value;
-      return `await motor_pair.move_for_degrees(motor_pair.PAIR_1, ${deg * sign}, 0, velocity=500)`;
+      return `await motor_pair.move_for_degrees(motor_pair.PAIR_1, ${deg * sign}, 0, velocity=${pyVel()})`;
     }
   },
   start_moving: {
@@ -497,7 +506,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Bắt đầu di chuyển (Start Moving)',
     description: 'Làm Xe robot bắt đầu đi tiến (↑) hoặc lùi (↓) liên tục.',
     defaultParams: { direction: 'forward' },
-    pythonTemplate: (p) => `motor_pair.move(motor_pair.PAIR_1, 0, velocity=${p.direction === 'forward' ? 500 : -500})`
+    pythonTemplate: (p) => `motor_pair.move(motor_pair.PAIR_1, 0, velocity=${pyVel(p.direction === 'forward' ? 1 : -1)})`
   },
   move_with_steering: {
     category: 'movement',
@@ -509,8 +518,9 @@ export const BLOCK_DEFINITIONS = {
     description: 'Làm Xe robot di chuyển kèm góc lái (-100 đến 100). Giá trị 0 là đi thẳng, right: 100 hoặc left: -100 làm xe xoay tại chỗ.',
     defaultParams: { steeringText: 'right: 30', steering: 30, value: 10, unit: 'rotations' },
     pythonTemplate: (p) => {
+      if (p.unit === 'seconds') return `await motor_pair.move_for_time(motor_pair.PAIR_1, ${Math.round(p.value * 1000)}, ${p.steering}, velocity=${pyVel()})`;
       const deg = p.unit === 'rotations' ? Math.round(p.value * 360) : p.unit === 'degrees' ? p.value : Math.round(p.value * 20.5);
-      return `await motor_pair.move_for_degrees(motor_pair.PAIR_1, ${deg}, ${p.steering}, velocity=500)`;
+      return `await motor_pair.move_for_degrees(motor_pair.PAIR_1, ${deg}, ${p.steering}, velocity=${pyVel()})`;
     }
   },
   start_moving_steering: {
@@ -522,7 +532,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Bắt đầu di chuyển có rẽ hướng (Start Moving with Steering)',
     description: 'Làm Xe robot bắt đầu đi tiến mãi mãi kèm góc lái (ví dụ right: 30).',
     defaultParams: { steering: 30 },
-    pythonTemplate: (p) => `motor_pair.move(motor_pair.PAIR_1, ${p.steering}, velocity=500)`
+    pythonTemplate: (p) => `motor_pair.move(motor_pair.PAIR_1, ${p.steering}, velocity=${pyVel()})`
   },
   stop_moving: {
     category: 'movement',
@@ -545,7 +555,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Đặt tốc độ di chuyển (Set Movement Speed)',
     description: 'Đặt tốc độ di chuyển của Xe robot từ -100% đến 100%. Giá trị mặc định là 50%.',
     defaultParams: { speed: 50 },
-    pythonTemplate: (p) => `# Set movement speed to ${p.speed}%`
+    pythonTemplate: (p) => `movement_speed = ${Math.round(Number(p.speed) * 10)}  # ${p.speed}%`
   },
   set_movement_motors: {
     category: 'movement',
@@ -722,7 +732,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Phát tiếng bíp trong số giây (Play Beep for Seconds)',
     description: 'Phát tiếng bíp trên Hub với nốt nhạc (note) trong số giây được chỉ định.',
     defaultParams: { note: 60, seconds: 0.2 },
-    pythonTemplate: (p) => `await sound.beep(${p.note * 7}, ${Math.round(p.seconds * 1000)}, 100)`
+    pythonTemplate: (p) => `await sound.beep(${pyFreq(p.note)}, ${Math.round(p.seconds * 1000)}, 100)`
   },
   start_playing_beep: {
     category: 'sound',
@@ -733,7 +743,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Bắt đầu phát tiếng bíp (Start Playing Beep)',
     description: 'Bắt đầu phát tiếng bíp liên tục trên Hub cho đến khi có lệnh dừng âm thanh.',
     defaultParams: { note: 60 },
-    pythonTemplate: (p) => `sound.beep(${p.note * 7}, 10000, 100)`
+    pythonTemplate: (p) => `sound.beep(${pyFreq(p.note)}, 10000, 100)`
   },
   stop_all_sounds: {
     category: 'sound',
@@ -1128,7 +1138,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Cảm biến lực có đang được nhấn không? (Is Force Sensor Pressed ?)',
     description: 'Khối Boolean: Trả về True nếu Cảm biến lực đang được nhấn (pressed), nhấn mạnh (hard-pressed) hoặc thả ra (released).',
     defaultParams: { port: 'F', state: 'pressed' },
-    pythonTemplate: (p) => `force_sensor.pressed(port.${p.port})`
+    pythonTemplate: (p) => (p.state === 'released' ? `not force_sensor.pressed(port.${p.port})` : `force_sensor.pressed(port.${p.port})`)
   },
   sensor_pressure: {
     category: 'sensors',
@@ -1155,7 +1165,7 @@ export const BLOCK_DEFINITIONS = {
       // distance_sensor.distance() trả về mm (-1 nếu không thấy vật)
       const mm = p.unit === 'in' ? Math.round(p.value * 25.4) : p.unit === '%' ? Math.round(p.value * 20) : Math.round(p.value * 10);
       return p.comp === 'farther than'
-        ? `distance_sensor.distance(port.${p.port}) > ${mm}`
+        ? `(distance_sensor.distance(port.${p.port}) == -1 or distance_sensor.distance(port.${p.port}) > ${mm})`
         : `-1 < distance_sensor.distance(port.${p.port}) < ${mm}`;
     }
   },
@@ -1180,7 +1190,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Hub có đang nghiêng không? (Is Hub Tilted ?)',
     description: 'Khối Boolean: Kiểm tra xem bộ não Hub có đang nghiêng theo hướng chỉ định không.',
     defaultParams: { dir: 'any' },
-    pythonTemplate: () => `# is Hub tilted`
+    pythonTemplate: () => `motion_sensor.up_face() != motion_sensor.TOP`
   },
   sensor_is_orientation: {
     category: 'sensors',
@@ -1191,7 +1201,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Mặt của Hub có đang hướng lên không? (Is Orientation Up ?)',
     description: 'Khối Boolean: Kiểm tra mặt nào của Hub đang hướng lên trên (front, back, top, bottom, left side, right side).',
     defaultParams: { side: 'front' },
-    pythonTemplate: () => `# is Hub orientation up`
+    pythonTemplate: (p) => `motion_sensor.up_face() == motion_sensor.${({ front: 'FRONT', back: 'BACK', top: 'TOP', bottom: 'BOTTOM', left: 'LEFT', right: 'RIGHT' })[String(p.side || 'front').toLowerCase()] || 'FRONT'}`
   },
   sensor_is_shaken: {
     category: 'sensors',
@@ -1202,7 +1212,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Hub có bị lắc / gõ nhẹ / rơi không? (Is Hub Shaken ?)',
     description: 'Khối Boolean: Kiểm tra cử chỉ chuyển động của Hub (shaken, tapped, falling).',
     defaultParams: { gesture: 'shaken' },
-    pythonTemplate: () => `# is Hub shaken`
+    pythonTemplate: () => `motion_sensor.gesture() == motion_sensor.SHAKEN`
   },
   sensor_angle: {
     category: 'sensors',
@@ -1236,7 +1246,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Nút trên Hub có đang được nhấn không? (Is Hub Button Pressed ?)',
     description: 'Khối Boolean: Kiểm tra nút Trái (left) hoặc Phải (right) trên mặt Hub.',
     defaultParams: { button: 'left', state: 'pressed' },
-    pythonTemplate: () => `# is Hub button pressed`
+    pythonTemplate: (p) => `button.pressed(button.${String(p.button || 'left').toUpperCase() === 'RIGHT' ? 'RIGHT' : 'LEFT'}) > 0`
   },
   sensor_timer: {
     category: 'sensors',
@@ -1363,7 +1373,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Phép toán Logic VÀ (AND)',
     description: 'Khối Boolean lục giác: Trả về True khi CẢ HAI điều kiện lục giác bên trong đều Đúng.',
     defaultParams: {},
-    pythonTemplate: () => `(cond1 and cond2)`
+    pythonTemplate: () => `(True and True)`
   },
   op_or: {
     category: 'operators',
@@ -1374,7 +1384,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Phép toán Logic HOẶC (OR)',
     description: 'Khối Boolean lục giác: Trả về True khi ÍT NHẤT MỘT trong hai điều kiện bên trong Đúng.',
     defaultParams: {},
-    pythonTemplate: () => `(cond1 or cond2)`
+    pythonTemplate: () => `(True or False)`
   },
   op_not: {
     category: 'operators',
@@ -1385,7 +1395,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Phép toán Logic KHÔNG / Phủ định (NOT)',
     description: 'Khối Boolean lục giác: Đảo ngược giá trị Đúng thành Sai và Sai thành Đúng.',
     defaultParams: {},
-    pythonTemplate: () => `(not cond)`
+    pythonTemplate: () => `(not True)`
   },
   op_between: {
     category: 'operators',
@@ -1635,7 +1645,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Khối Định nghĩa (Define My Block)',
     description: 'Tạo khối lệnh con (hàm/thủ tục) của riêng em để tái sử dụng nhiều lần.',
     defaultParams: { blockName: 'GrabCargo' },
-    pythonTemplate: (p) => `async def ${p.blockName}():`
+    pythonTemplate: (p) => `async def ${pyIdent(p.blockName)}():`
   },
   call_my_block: {
     category: 'my_blocks',
@@ -1646,7 +1656,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Khối của tôi (Call My Block)',
     description: 'Gọi thực thi khối lệnh do em tự định nghĩa.',
     defaultParams: { blockName: 'GrabCargo' },
-    pythonTemplate: (p) => `await ${p.blockName}()`
+    pythonTemplate: (p) => `await ${pyIdent(p.blockName)}()`
   },
 
   // ================= 11. MORE MOTORS EXTENSION =================
@@ -1834,7 +1844,7 @@ export const BLOCK_DEFINITIONS = {
     nameVi: 'Chơi nốt nhạc (Play Note)',
     description: 'Chơi nốt nhạc MIDI trong khoảng thời gian tính bằng phách (beats).',
     defaultParams: { note: 60, beats: 0.25 },
-    pythonTemplate: (p) => `await sound.beep(${p.note * 7}, ${Math.round(p.beats * 1000)}, 100)`
+    pythonTemplate: (p) => `await sound.beep(${pyFreq(p.note)}, ${Math.round(p.beats * 1000)}, 100)`
   },
   line_graph_plot: {
     category: 'line_graph',
@@ -2302,26 +2312,73 @@ const GYRO_STRAIGHT_PY = [
   ''
 ];
 
+// Thu thập tên biến và danh sách được dùng để khai báo trước (tránh UnboundLocalError / NameError)
+// Tách chồng lệnh: khối sau mũ "define" (tới mũ kế tiếp) là thân My Block; phần còn lại chạy trong main
+export function splitMyBlocks(blocks) {
+  const defs = [];
+  const main = [];
+  let cur = null;
+  for (const b of blocks || []) {
+    const shape = b && BLOCK_DEFINITIONS[b.type]?.shape;
+    if (b && b.type === 'define_my_block') {
+      cur = { name: b.params?.blockName || 'MyBlock', body: [] };
+      defs.push(cur);
+    } else if (shape === 'hat') {
+      cur = null;
+      main.push(b);
+    } else if (cur) cur.body.push(b);
+    else main.push(b);
+  }
+  return { defs, main };
+}
+
+function collectNames(blockList, vars, lists) {
+  for (const b of blockList || []) {
+    if (!b) continue;
+    const p = b.params || {};
+    if (p.varName && /^(set_variable_to|change_variable_by|var_reporter)$/.test(b.type)) vars.add(p.varName);
+    if (p.listName && /_list$|^list_|list_contains|add_item_to_list|delete_of_list|delete_all_of_list|insert_at_list|replace_item_list|item_of_list|item_num_of_list|length_of_list/.test(b.type)) lists.add(p.listName);
+    collectNames(b.children, vars, lists);
+    collectNames(b.elseChildren, vars, lists);
+    if (b.conditionBlock) collectNames([b.conditionBlock], vars, lists);
+  }
+}
+
 export function generateSpikePythonCode(blocks) {
+  PY_USE_SPEED_VAR = programUsesBlock(blocks, 'set_movement_speed');
+  const vars = new Set();
+  const lists = new Set();
+  collectNames(blocks, vars, lists);
+  const { defs: myDefs, main: mainBlocks } = splitMyBlocks(blocks);
   const usesGyro = programUsesBlock(blocks, 'gyro_move_straight');
   // Khối "set movement motors to" đã tự sinh lệnh pair → không lặp lại ở đầu chương trình
   const hasPairBlock = programUsesBlock(blocks, 'set_movement_motors');
   const lines = [
     '# LEGO® Education SPIKE™ Prime - Python 3 API (Auto-generated from Word Blocks)',
     '# Thiết kế bởi thầy Hoàng Ngọc Cảnh - Giáo viên trường THCS & THPT Đinh Thiện Lý',
-    'from hub import light_matrix, sound, motion_sensor, port',
-    'import runloop, motor, motor_pair, color_sensor, distance_sensor, force_sensor, random, math',
+    'from hub import light_matrix, sound, motion_sensor, button, port',
+    'import runloop, motor, motor_pair, color, color_sensor, distance_sensor, force_sensor, random, math',
     '',
+    ...(PY_USE_SPEED_VAR ? ['movement_speed = 500  # tốc độ di chuyển (độ/giây của bánh), đổi bằng khối "set movement speed"', ''] : []),
     ...(usesGyro ? GYRO_STRAIGHT_PY : []),
+    ...myDefs.flatMap((d) => [
+      `async def ${pyIdent(d.name)}():`,
+      ...(PY_USE_SPEED_VAR ? ['    global movement_speed'] : []),
+      ...generateBlockLinesRecursive(d.body, 1),
+      ''
+    ]),
     'async def main():',
+    ...(PY_USE_SPEED_VAR ? ['    global movement_speed'] : []),
+    ...[...vars].map((v) => `    ${v} = 0`),
+    ...[...lists].map((l) => `    ${l} = []`),
     ...(hasPairBlock ? [] : ['    motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)']),
     ''
   ];
 
-  if (!blocks || blocks.length === 0) {
+  if (mainBlocks.length === 0) {
     lines.push('    pass');
   } else {
-    lines.push(...generateBlockLinesRecursive(blocks, 1));
+    lines.push(...generateBlockLinesRecursive(mainBlocks, 1));
   }
 
   lines.push('');

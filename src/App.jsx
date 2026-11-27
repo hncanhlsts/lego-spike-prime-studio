@@ -63,7 +63,8 @@ import {
   OFFICIAL_SPIKE_MECHANISMS,
   BUILDING_PARTS,
   BUILD_STEPS,
-  generateSpikePythonCode
+  generateSpikePythonCode,
+  splitMyBlocks
 } from './data/spikeData';
 import {
   CURRICULUM,
@@ -1727,6 +1728,15 @@ export default function App() {
           return String(cp.a ?? 0) === String(cp.b ?? 100);
         case 'op_gt':
           return Number(cp.a ?? 0) > Number(cp.b ?? 100);
+        case 'op_between': {
+          const v = Number(cp.val ?? 0);
+          const lo = Number(cp.low ?? -10);
+          const hi = Number(cp.high ?? 10);
+          return v >= Math.min(lo, hi) && v <= Math.max(lo, hi);
+        }
+        case 'op_and':
+        case 'op_or':
+          return true;
         case 'op_not':
           return false;
         default:
@@ -1774,6 +1784,9 @@ export default function App() {
       setStatusLog('▶ Đang chạy chương trình SPIKE™ Prime trên Sa bàn...');
 
     const solids = getSolids(mapType, arenaConfig);
+    const { defs: myDefList, main: mainBlocks } = splitMyBlocks(blocks);
+    const myDefs = Object.fromEntries(myDefList.map((d) => [d.name, d.body]));
+    let myCallDepth = 0;
     let collisionOccurred = false;
     let moveSpeed = 50;
     let motorSpeeds = { A: 75, B: 75, C: 75, D: 75, E: 75, F: 75 };
@@ -1897,6 +1910,16 @@ export default function App() {
 
           case 'motor_go_to_position': {
             const target = Number(p.position);
+            if (p.port !== 'C') {
+              // Chỉ cổng C gắn tay cần; động cơ ở cổng khác chỉ quay (không đổi góc tay cần của robot)
+              setStatusLog(`${p.port} go ${p.direction} to position ${target}°`);
+              setTelemetry((prev) => ({
+                ...prev,
+                motors: { ...prev.motors, [p.port]: { angle: Math.round(target), speed: motorSpeeds[p.port] || 75 } }
+              }));
+              await sleep(300);
+              break;
+            }
             const steps = 15;
             const currentAng = pose.armAngle;
             const delta = (target - currentAng) / steps;
@@ -2098,10 +2121,20 @@ export default function App() {
             break;
           }
 
-          case 'more_movement_tank':
-            setStatusLog(`start moving at ${p.leftSpeed}% / ${p.rightSpeed}%`);
-            await sleep(150);
+          case 'more_movement_tank': {
+            const l = Number(p.leftSpeed ?? 50);
+            const r = Number(p.rightSpeed ?? 50);
+            const avg = (l + r) / 2;
+            const denom = Math.max(1, Math.abs(l) + Math.abs(r));
+            const steer = Math.round((100 * (l - r)) / denom);
+            moveSpeed = Math.min(100, Math.abs(avg));
+            pose.lastSpeed = moveSpeed;
+            isContinuousDrivingRef.current = { moving: true, direction: avg < 0 ? -1 : 1, steering: steer };
+            setStatusLog(`start moving at ${l}% / ${r}%`);
+            stepContinuousMovement(steer, 1.0);
+            await sleep(40);
             break;
+          }
 
           case 'stop_moving':
             isContinuousDrivingRef.current = { moving: false, direction: 0, steering: 0 };
@@ -2501,6 +2534,19 @@ export default function App() {
             break;
           }
 
+          case 'call_my_block': {
+            const body = myDefs[p.blockName];
+            setStatusLog(`${p.blockName || 'My Block'}`);
+            if (body && myCallDepth < 20) {
+              myCallDepth += 1;
+              await executeBlockList(body);
+              myCallDepth -= 1;
+            } else {
+              await sleep(160);
+            }
+            break;
+          }
+
           case 'display_write':
             setTelemetry((prev) => ({ ...prev, displayMessage: p.text }));
             setStatusLog(`Display: "${p.text}"`);
@@ -2533,7 +2579,7 @@ export default function App() {
       }
     };
 
-    await executeBlockList(blocks);
+    await executeBlockList(mainBlocks);
 
     if (!stopFlagRef.current || blocks.some((b) => b.type === 'stop_all_cap')) {
       const evalRes = evaluateMissionSuccess(pose, pose.trail, collisionOccurred);
