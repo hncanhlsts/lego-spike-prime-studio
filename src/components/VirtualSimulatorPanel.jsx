@@ -1836,6 +1836,7 @@ export default function VirtualSimulatorPanel({
         size,
         baseY: y + size / 2,
         initialPos: new THREE.Vector3(x, y + size / 2, z),
+        colorHex,
         label
       };
       scene.add(mesh);
@@ -1846,7 +1847,7 @@ export default function VirtualSimulatorPanel({
     if (scene3DType === '3d_grab_lift') {
       // Sa bàn 1: Kiện hàng xanh lá ở gần + Bệ nâng cao màu vàng ở phía trước
       addCargoCube(2.6, 0, 0, 0x22c55e, 0.58, 'GREEN CARGO');
-      addDropZone(4.2, 0, 1.5, 1.5, 0xfacc15, 0.85);
+      addDropZone(4.2, 0, 1.5, 1.5, 0xfacc15, 0.25);
     } else if (scene3DType === '3d_drag_drop_sorting') {
       // Sa bàn 2: Kéo - Thả & Phân loại 3 Kiện hàng Đỏ, Xanh lá, Xanh dương vào 3 Ô Đích
       addCargoCube(2.2, 0, -1.35, 0xef4444, 0.54, 'RED CARGO');
@@ -1862,7 +1863,7 @@ export default function VirtualSimulatorPanel({
 
       // Dựng Kệ Kho 2 Tầng
       const rackMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
-      const postGeo = new THREE.BoxGeometry(0.14, 2.2, 0.14);
+      const postGeo = new THREE.BoxGeometry(0.14, 0.9, 0.14);
       [
         [3.7, -0.8],
         [3.7, 0.8],
@@ -1870,7 +1871,7 @@ export default function VirtualSimulatorPanel({
         [4.9, 0.8]
       ].forEach(([px, pz]) => {
         const post = new THREE.Mesh(postGeo, rackMat);
-        post.position.set(px, 1.1, pz);
+        post.position.set(px, 0.45, pz);
         scene.add(post);
       });
       // Tầng 1 và Tầng 2
@@ -1878,9 +1879,9 @@ export default function VirtualSimulatorPanel({
       const shelfGeo = new THREE.BoxGeometry(1.3, 0.1, 1.65);
       const shelfMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
       const shelf = new THREE.Mesh(shelfGeo, shelfMat);
-      shelf.position.set(4.3, 1.15, 0);
+      shelf.position.set(4.3, 0.22, 0);
       scene.add(shelf);
-      dropZones.push({ x: 4.3, z: 0, w: 1.3, d: 1.65, topY: 1.2, colorHex: 0xfacc15 });
+      dropZones.push({ x: 4.3, z: 0, w: 1.3, d: 1.65, topY: 0.27, colorHex: 0xfacc15 });
     } else if (scene3DType === '3d_tower_crane') {
       // Sa bàn 4: Cần cẩu tháp nâng kiện hàng vượt qua Tường chắn sang vùng xây dựng
       addCargoCube(2.3, 0, 0, 0x38bdf8, 0.56, 'CONTAINER');
@@ -2115,7 +2116,7 @@ export default function VirtualSimulatorPanel({
     const isHoldingActive =
       robotPose.gripperClosed ||
       robotPose.cargoGrabbed ||
-      (scene3DType === '3d_forklift_pallet' && robotPose.armAngle > 45);
+      (['3d_forklift_pallet', '3d_grab_lift', '3d_drag_drop_sorting'].includes(scene3DType) && robotPose.armAngle > 45);
 
     if (isHoldingActive) {
       if (!state3D.grabbedCargo) {
@@ -2159,6 +2160,17 @@ export default function VirtualSimulatorPanel({
     // Kiểm tra số lượng kiện hàng 3D đã đặt thành công vào vùng đích (DropZone)
     if (onCargoStatusChange) {
       let inZoneCount = 0;
+      // Màu các kiện đã nằm đúng ô cùng màu (dùng cho bài phân loại)
+      const matchedColors = cargoItems
+        .filter((cube) =>
+          dropZones.some(
+            (dz) =>
+              dz.colorHex === cube.userData.colorHex &&
+              Math.abs(cube.position.x - dz.x) <= dz.w / 2 + 0.35 &&
+              Math.abs(cube.position.z - dz.z) <= dz.d / 2 + 0.35
+          )
+        )
+        .map((cube) => cube.userData.colorHex);
       cargoItems.forEach((cube) => {
         const insideAny = dropZones.some(
           (dz) =>
@@ -2169,6 +2181,7 @@ export default function VirtualSimulatorPanel({
       });
       onCargoStatusChange({
         inZoneCount,
+        matchedColors,
         totalCargo: cargoItems.length,
         isHolding: Boolean(state3D.grabbedCargo),
         bridgeLowered: Boolean(drawbridgeLeaf && drawbridgeLeaf.rotation.z <= 0.05)
@@ -2923,12 +2936,14 @@ export default function VirtualSimulatorPanel({
               >
                 ⬇ Hạ (10°)
               </button>
-              <button
-                onClick={() => onManualNudgeArm('toggleGrip')}
-                className="px-2 py-0.5 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold"
-              >
-                {robotPose.gripperClosed ? 'Mở Gắp (-90°)' : 'Đóng Gắp (+90°)'}
-              </button>
+              {!['3d_grab_lift', '3d_drag_drop_sorting'].includes(scene3DType) && (
+                <button
+                  onClick={() => onManualNudgeArm('toggleGrip')}
+                  className="px-2 py-0.5 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 font-extrabold"
+                >
+                  {robotPose.gripperClosed ? 'Mở Gắp (-90°)' : 'Đóng Gắp (+90°)'}
+                </button>
+              )}
             </div>
           </div>
         )}

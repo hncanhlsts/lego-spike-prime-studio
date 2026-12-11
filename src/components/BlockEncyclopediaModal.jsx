@@ -30,7 +30,7 @@ const CORE_TECHNIQUES = [
     formula: 'Quãng đường (cm) = Số vòng quay × Chu vi bánh xe (17.5 cm với bánh chuẩn 56mm)',
     tips: [
       'Tốc độ 40–60% giúp bánh xe không bị trượt quán tính khi dừng hoặc rẽ.',
-      'Dùng khối "move [↑] for (cm)" cho đoạn thẳng và "move [right: 90]" / "move [left: 90]" để rẽ vuông góc trên sa bàn.',
+      'Dùng khối "move [↑] for (cm)" cho đoạn thẳng và "move [right: 100] for 0.5 rotations" / "move [left: -100] for 0.5 rotations" để rẽ vuông góc trên sa bàn.',
       'Trên robot thật, góc rẽ của khối move còn phụ thuộc quãng đường → muốn rẽ chính xác, dùng con quay (xem Kỹ thuật 7).'
     ],
     sampleBlocks: [
@@ -40,8 +40,8 @@ const CORE_TECHNIQUES = [
       { key: 'move_for_duration', label: 'move ↑ for 30 cm', params: { direction: 'forward', value: 30, unit: 'cm' } },
       {
         key: 'move_with_steering',
-        label: 'move right: 90 for 1 rotations',
-        params: { steering: 90, steeringText: 'right: 90', value: 1, unit: 'rotations' }
+        label: 'move right: 100 for 0.5 rotations',
+        params: { steering: 100, steeringText: 'right: 100', value: 0.5, unit: 'rotations' }
       }
     ]
   },
@@ -114,11 +114,11 @@ const CORE_TECHNIQUES = [
   {
     id: 'tech_6',
     badge: 'Kỹ thuật 6 · Cơ cấu chấp hành 3D',
-    title: 'Điều khiển Tay Gắp, Xe Nâng Forklift & Cần Cẩu (Vị trí Tuyệt đối vs Tương đối)',
+    title: 'Điều khiển Càng Nâng, Tay Gắp & Cần Cẩu (Vị trí Tuyệt đối vs Tương đối)',
     lessonId: 'F7',
     summary:
       'Trong FLL/WRO, động cơ phụ (Port C) điều khiển cơ cấu tay nâng, càng nâng Forklift hoặc tay kẹp kiện hàng.',
-    formula: 'Quy trình 6 bước: Hạ cần (10°) ➔ Tiến tới hàng ➔ Đóng kẹp (+90°) ➔ Nâng cần (75°) ➔ Chở tới đích ➔ Mở kẹp (-90°)',
+    formula: 'Quy trình nâng hàng (bài F7): Hạ càng (10°) ➔ Tiến tới hàng ➔ Nâng càng (75°) ➔ Chở tới đích ➔ Hạ càng để đặt (40°)',
     tips: [
       'Dùng "go [shortest path] to position (x)" (Vị trí tuyệt đối) cho tay nâng để luôn nâng/hạ đúng độ cao cố định.',
       'Dùng "go to relative position (±90)" (Vị trí tương đối) để đóng/mở ngàm kẹp một góc xác định.'

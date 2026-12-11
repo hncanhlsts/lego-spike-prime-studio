@@ -1,3 +1,4 @@
+import { turnParams } from '../utils/drive';
 // =====================================================================================
 // curriculum.js — Lộ trình học LEGO® SPIKE™ Prime: Nền tảng → Nhiệm vụ → Luyện thi FLL/WRO
 // Mỗi bài tách riêng: Đề bài (yêu cầu + tiêu chí đạt) · Lý thuyết · Gợi ý · Code khởi đầu · Lời giải
@@ -60,7 +61,7 @@ const FWD = (id, cm) => ({ id, type: 'move_for_duration', params: { direction: '
 const TURN = (id, deg) => ({
   id,
   type: 'move_with_steering',
-  params: { steeringText: `${deg < 0 ? 'left' : 'right'}: ${deg}`, steering: deg, value: 1, unit: 'rotations' }
+  params: turnParams(deg)
 });
 const CPOS = (id, pos) => ({ id, type: 'motor_go_to_position', params: { port: 'C', direction: 'shortest path', position: pos } });
 const GYRO = (id, cm, speed = 50, kp = 2) => ({ id, type: 'gyro_move_straight', params: { value: cm, speed, kp } });
@@ -118,7 +119,7 @@ export const CURRICULUM = [
     successCriteria: ['Robot dừng lại bên trong ô GOAL', 'Không chạm vật cản'],
     theory: [
       'Khối "move ↑ for (x) cm" cho xe đi một quãng đường chính xác.',
-      'Khối "move [left/right: góc] ..." xoay robot tại chỗ: góc âm = rẽ trái, góc dương = rẽ phải.',
+      'Số trong khối "move [left/right: ...]" là ĐỘ LÁI, không phải góc quay: 100 = xoay tại chỗ. Muốn quay 90°: "move right: 100 for 0.5 rotations" (rẽ trái: "left: -100").',
       'Đo bằng ô lưới: mỗi ô lưới trên sa bàn ≈ 23 cm (25 px).'
     ],
     hints: [
@@ -160,7 +161,7 @@ export const CURRICULUM = [
     ],
     hints: [
       'Kéo khối "repeat 10" (nhóm Control) vào, đổi số 10 thành 4.',
-      'Thả 2 khối vào TRONG miệng chữ C: "move ↑ for 60 cm" và "move [left: -90]".'
+      'Thả 2 khối vào TRONG miệng chữ C: "move ↑ for 60 cm" và "move [left: -100] for 0.5 rotations".'
     ],
     arenaConfig: {
       startPose: { x: 200, y: 190, angle: 0 },
@@ -198,7 +199,7 @@ export const CURRICULUM = [
       'Dùng "start moving" để xe chạy liên tục (không dùng quãng đường cố định).',
       'Dùng "wait until <E is closer than 15 cm?>" rồi "stop moving".'
     ],
-    successCriteria: ['Robot dừng cách vật cản ≤ 20 cm', 'Không va chạm', 'Có dùng khối wait until'],
+    successCriteria: ['Robot dừng cách vật cản 8–20 cm', 'Không va chạm', 'Có dùng khối wait until'],
     theory: [
       '"start moving" chỉ BẬT động cơ rồi chạy ngay sang khối tiếp theo — xe vẫn chạy.',
       '"wait until < >" giữ chương trình đứng chờ cho đến khi điều kiện lục giác ĐÚNG.',
@@ -250,7 +251,7 @@ export const CURRICULUM = [
       'Cảm biến màu (cổng D) nằm ở mũi robot, nên robot dừng khi MŨI xe chạm vạch.'
     ],
     hints: [
-      'Khung: repeat until <D is color [green]?> { start moving ; if <D is color [red]?> then { set Power Button light to red } }',
+      'Khung: repeat until <D is color [green]?> { start moving ; if <D is color [red]?> then { set Center Button light to red } }',
       'Đặt "stop moving" và "play beep" NGAY SAU (bên ngoài) khối repeat until.'
     ],
     starterBlocks: [HAT('f5'), MOTORS('f5')],
@@ -348,42 +349,41 @@ export const CURRICULUM = [
   {
     id: 'F7',
     track: 'foundation',
-    level: 'Nền tảng 7 · Điều khiển động cơ đơn & Tay gắp (3D)',
-    title: 'F7. Động cơ cổng C: Gắp kiện hàng và đặt lên bệ cao (3D)',
+    level: 'Nền tảng 7 · Điều khiển động cơ đơn & Càng nâng (3D)',
+    title: 'F7. Động cơ cổng C: Nâng kiện hàng và đặt lên bệ cao (3D)',
     mode: '3D',
     mapType: '3d_mission',
     scene3DType: '3d_grab_lift',
-    objective: 'Điều khiển tay nâng (cổng C) và tay kẹp để gắp kiện hàng xanh lá, nâng lên và đặt lên bệ vàng.',
+    objective: 'Điều khiển càng nâng (động cơ cổng C) để nâng kiện hàng xanh lá, chở tới và đặt lên bệ vàng.',
     requirements: [
-      'Hạ tay xuống (C go to position 10).',
-      'Tiến sát kiện hàng, đóng tay kẹp (go to relative position +90).',
-      'Nâng tay (C go to position 75), tiến tới bệ vàng, mở tay kẹp (−90).'
+      'Hạ càng nâng xuống (C go to position 10).',
+      'Tiến tới luồn càng vào kiện hàng, nâng lên (C go to position 75).',
+      'Chở tới bệ vàng rồi hạ càng để đặt hàng (C go to position 40).'
     ],
     successCriteria: ['Kiện hàng nằm trên bệ vàng', 'Có dùng khối điều khiển vị trí động cơ C'],
     theory: [
-      '"C go [shortest path] to position (x)" quay động cơ tới GÓC TUYỆT ĐỐI x° — dùng cho tay nâng (cùng một vị trí mỗi lần).',
-      '"C go to relative position (±90)" quay THÊM ±90° so với vị trí hiện tại — dùng đóng/mở tay kẹp.',
-      'Trình tự gắp chuẩn khi thi: Hạ → Tiến → Kẹp → Nâng → Di chuyển → Thả.'
+      '"C go [shortest path] to position (x)" quay động cơ tới GÓC TUYỆT ĐỐI x° nên lần nào cũng nâng/hạ đúng độ cao.',
+      'Bộ SPIKE Prime 45678 có 3 động cơ: 2 làm bánh xe (A, B), còn 1 (C) cho cơ cấu nâng, nên robot nâng hàng bằng càng thay vì tay kẹp.',
+      'Trình tự: Hạ → Tiến → Nâng → Di chuyển → Hạ để đặt hàng.'
     ],
     hints: [
-      'Robot chỉ cần tiến khoảng 14 cm là tay kẹp chạm kiện hàng.',
-      'Từ chỗ gắp tới bệ vàng khoảng 79 cm.',
-      'Có thể bấm thử các nút "Hạ / Đóng gắp / Nâng / Tiến" ở thanh dưới sa bàn 3D để ước lượng.'
+      'Robot chỉ cần tiến khoảng 5 cm là càng tới kiện hàng.',
+      'Từ chỗ lấy hàng tới bệ vàng khoảng 26 cm.',
+      'Có thể bấm thử các nút "Hạ / Nâng / Tiến" ở thanh dưới sa bàn 3D để ước lượng.'
     ],
     starterBlocks: [HAT('f7'), MOTORS('f7')],
     solutionBlocks: [
       HAT('f7s'),
       MOTORS('f7s'),
       CPOS('f7s1', 10),
-      FWD('f7s2', 14),
-      GRIP('f7s3', 90),
-      CPOS('f7s4', 75),
-      FWD('f7s5', 79),
-      GRIP('f7s6', -90)
+      FWD('f7s2', 4.5),
+      CPOS('f7s3', 75),
+      FWD('f7s4', 26.5),
+      CPOS('f7s5', 40)
     ],
     winCondition: 'cargo_in_zone',
     winParams: { targetCargo: 1 },
-    requiredBlocks: ['motor_go_to_position', 'more_motor_go_relative']
+    requiredBlocks: ['motor_go_to_position']
   },
 
   // ============================== 🎯 NHIỆM VỤ ỨNG DỤNG ==============================
@@ -418,7 +418,7 @@ export const CURRICULUM = [
     successCriteria: ['Robot vào ô GOAL', 'Không va chạm'],
     hints: [
       'Vẽ trước đường đi trên giấy, chia thành các đoạn thẳng nối các điểm.',
-      'Dùng tọa độ: góc rẽ = atan(Δy/Δx), quãng đường = √(Δx²+Δy²) / 1.1 cm.',
+      'Dùng tọa độ: góc rẽ = atan(Δy/Δx), quãng đường = √(Δx²+Δy²) / 2.2 cm.',
       'Các điểm gợi ý: (150,165) → (220,165) → (250,100) → (330,100) → (365,165) → (430,165) → GOAL.'
     ],
     starterBlocks: [HAT('m2'), MOTORS('m2')],
@@ -426,19 +426,19 @@ export const CURRICULUM = [
       HAT('m2s'),
       MOTORS('m2s'),
       TURN('m2s1', 24),
-      FWD('m2s2', 75),
+      FWD('m2s2', 37.5),
       TURN('m2s3', -24),
-      FWD('m2s4', 64),
+      FWD('m2s4', 32),
       TURN('m2s5', -65),
-      FWD('m2s6', 65),
+      FWD('m2s6', 32.5),
       TURN('m2s7', 65),
-      FWD('m2s8', 73),
+      FWD('m2s8', 36.5),
       TURN('m2s9', 62),
-      FWD('m2s10', 67),
+      FWD('m2s10', 33.5),
       TURN('m2s11', -62),
-      FWD('m2s12', 59),
+      FWD('m2s12', 29.5),
       TURN('m2s13', -37),
-      FWD('m2s14', 50)
+      FWD('m2s14', 25)
     ],
     winCondition: 'reach_goal'
   },
@@ -469,9 +469,9 @@ export const CURRICULUM = [
     objective: 'Hạ càng nâng, nâng pallet cam lên cao, chở tới kệ kho và hạ xuống đặt lên tầng 2.',
     requirements: ['Càng nâng điều khiển bằng động cơ C (góc > 45° là đang nâng).', 'Pallet phải nằm trên kệ.'],
     successCriteria: ['Pallet nằm trong vùng kệ kho'],
-    hints: ['Hạ càng xuống 10° rồi nâng lên 78° để nhấc pallet.', 'Tiến ≈ 78 cm rồi hạ càng về 40° để đặt hàng.'],
+    hints: ['Hạ càng xuống 10° rồi nâng lên 78° để nhấc pallet.', 'Tiến ≈ 26 cm rồi hạ càng về 40° để đặt hàng.'],
     starterBlocks: [HAT('m4'), MOTORS('m4')],
-    solutionBlocks: [HAT('m4s'), MOTORS('m4s'), CPOS('m4s1', 10), CPOS('m4s2', 78), FWD('m4s3', 78), CPOS('m4s4', 40)],
+    solutionBlocks: [HAT('m4s'), MOTORS('m4s'), CPOS('m4s1', 10), CPOS('m4s2', 78), FWD('m4s3', 26), CPOS('m4s4', 40)],
     winCondition: 'cargo_in_zone',
     winParams: { targetCargo: 1 }
   },
@@ -479,27 +479,26 @@ export const CURRICULUM = [
     id: 'M5',
     track: 'mission',
     level: 'Nhiệm vụ 5 · Phân loại hàng theo màu (3D)',
-    title: 'M5. Gắp kiện hàng XANH LÁ đặt vào ô đích XANH LÁ',
+    title: 'M5. Nâng kiện hàng XANH LÁ đặt vào ô đích XANH LÁ',
     mode: '3D',
     mapType: '3d_mission',
     scene3DType: '3d_drag_drop_sorting',
-    objective: 'Gắp đúng kiện hàng xanh lá ở giữa và đặt vào ô đích cùng màu.',
+    objective: 'Dùng càng nâng (động cơ cổng C) lấy đúng kiện hàng xanh lá ở giữa và đặt vào ô đích cùng màu.',
     requirements: ['Kiện hàng phải vào ô ĐÚNG MÀU mới được tính.'],
     successCriteria: ['1 kiện hàng nằm trong ô đích đúng màu'],
-    hints: ['Tiến ≈ 9 cm rồi đóng tay kẹp.', 'Nâng tay lên 50°, tiến ≈ 75 cm rồi mở kẹp.'],
+    hints: ['Hạ càng xuống 10°, tiến ≈ 3 cm rồi nâng lên 50°.', 'Tiến ≈ 25 cm rồi hạ càng xuống 40° để đặt hàng.'],
     starterBlocks: [HAT('m5'), MOTORS('m5')],
     solutionBlocks: [
       HAT('m5s'),
       MOTORS('m5s'),
       CPOS('m5s1', 10),
-      FWD('m5s2', 9),
-      GRIP('m5s3', 90),
-      CPOS('m5s4', 50),
-      FWD('m5s5', 75),
-      GRIP('m5s6', -90)
+      FWD('m5s2', 3),
+      CPOS('m5s3', 50),
+      FWD('m5s4', 25),
+      CPOS('m5s5', 40)
     ],
     winCondition: 'cargo_in_zone',
-    winParams: { targetCargo: 1 }
+    winParams: { targetCargo: 1, color: 0x22c55e }
   },
 
   // ============================== 🏆 LUYỆN THI FLL / WRO ==============================
@@ -521,11 +520,11 @@ export const CURRICULUM = [
     solutionBlocks: [
       HAT('c1s'),
       MOTORS('c1s'),
-      FWD('c1s1', 176),
+      FWD('c1s1', 88),
       TURN('c1s2', -90),
-      FWD('c1s3', 136),
+      FWD('c1s3', 68),
       TURN('c1s4', 90),
-      FWD('c1s5', 185)
+      FWD('c1s5', 92.5)
     ],
     winCondition: 'visit_in_order',
     winParams: { goalIds: ['M01', 'M02'] },
@@ -546,13 +545,13 @@ export const CURRICULUM = [
     solutionBlocks: [
       HAT('c2s'),
       MOTORS('c2s'),
-      FWD('c2s1', 264),
+      FWD('c2s1', 132),
       TURN('c2s2', -90),
-      FWD('c2s3', 92),
+      FWD('c2s3', 46),
       TURN('c2s4', 180),
-      FWD('c2s5', 92),
+      FWD('c2s5', 46),
       TURN('c2s6', -90),
-      FWD('c2s7', 106)
+      FWD('c2s7', 53)
     ],
     winCondition: 'visit_in_order',
     winParams: { goalIds: ['PARK', 'SMART_HUB'] },
@@ -576,15 +575,15 @@ export const CURRICULUM = [
     solutionBlocks: [
       HAT('c3s'),
       MOTORS('c3s'),
-      FWD('c3s1', 82),
+      FWD('c3s1', 41),
       TURN('c3s2', -90),
-      FWD('c3s3', 118),
+      FWD('c3s3', 59),
       TURN('c3s4', 90),
-      FWD('c3s5', 127),
+      FWD('c3s5', 63.5),
       TURN('c3s6', 90),
-      FWD('c3s7', 105),
+      FWD('c3s7', 52.5),
       TURN('c3s8', -90),
-      FWD('c3s9', 138)
+      FWD('c3s9', 69)
     ],
     winCondition: 'reach_goal',
     winParams: { goalIds: ['SAFE'] },
@@ -609,6 +608,7 @@ export const CURRICULUM = [
       'Thảm vẽ đúng tỉ lệ: mỗi ô lưới đỏ = 20 cm. Cột A–J tính từ trái, hàng 1–6 tính từ dưới lên.',
       'Robot thật luôn bị lệch hướng một chút vì 2 động cơ không giống hệt nhau. Sa bàn này mô phỏng độ lệch đó.',
       'Gyro P-controller: góc lái = (hướng mục tiêu − yaw) × Kp → robot tự kéo về đúng hướng.',
+      'Ứng dụng SPIKE thật KHÔNG có sẵn khối "gyro move straight". Phải tự tạo My Block: set yaw angle to 0 → lặp đến khi đủ quãng đường { start moving với độ lái = (0 − yaw) × 2 } → stop moving.',
       'Lùi về Home bằng số cm âm (ví dụ −36) để tiết kiệm thời gian xoay robot.'
     ],
     hints: [
@@ -685,7 +685,7 @@ function buildBioglowLessons() {
   const THEORY = [
     'Thảm đúng tỉ lệ 200 × 114 cm, lưới 20 cm (cột A–J từ trái, hàng 1–6 từ dưới). Robot xuất phát trong Launch Area.',
     'Tay cần cổng C (khối "C go shortest path to position"): HẠ = ≤ 20°, NÂNG = ≥ 65°. Phụ kiện gắn ở MŨI robot (cách tâm ~8 cm).',
-    'Hướng: 0° = Đông (sang phải), −90° = Bắc (lên trên), 180° = Tây, 90° = Nam. "move right: 90" quay phải 90°.',
+    'Hướng: 0° = Đông (sang phải), −90° = Bắc (lên trên), 180° = Tây, 90° = Nam. "move right: 100 for 0.5 rotations" quay phải 90° (số lái không phải góc).',
     'M10 (tổ nhện D6, tổ ốc sên F4) được chấm trong MỌI bài: chạm vào là mất điểm. Kết thúc ngoài Home mất 1 Precision Token.',
     'Đây là QUY ƯỚC mô phỏng để luyện lập kế hoạch đường đi — cơ chế thật của mô hình LEGO xem trong video Robot Game Missions.'
   ];

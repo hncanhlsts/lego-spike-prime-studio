@@ -1,3 +1,4 @@
+import { outerWheelCm } from './drive';
 // =====================================================================================
 // matchTime.js — Ước tính THỜI GIAN THẬT robot SPIKE Prime cần để chạy từng khối lệnh
 // (sa bàn chạy nhanh hơn thực tế, nên cần quy đổi để luyện chiến thuật trận 2:30 của FLL)
@@ -44,10 +45,8 @@ export function estimateBlockSeconds(block, ctx = {}) {
       return Math.abs(Number(p.value) || 0) / (M.cmPerSecPerPercent * s) + M.startStopSec;
     }
     case 'move_with_steering': {
-      // Sa bàn quay robot đúng bằng giá trị steering (độ) → mỗi bánh lăn cung tròn tương ứng
-      const deg = Math.abs(Number(p.steering) || 0);
-      const arcCm = (Math.PI * M.wheelTrackCm * deg) / 360;
-      return arcCm / v + M.startStopSec;
+      if (p.unit === 'seconds') return Number(p.value) || 0;
+      return Math.abs(outerWheelCm(p.value, p.unit || 'rotations', speed)) / v + M.startStopSec;
     }
     case 'motor_go_to_position':
     case 'more_motor_go_relative': {

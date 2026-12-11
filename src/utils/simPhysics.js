@@ -19,7 +19,14 @@ export const ROBOT_RADIUS_PX = 13; // Bán kính va chạm chuẩn của Driving
 
 // Tỉ lệ riêng của từng sa bàn: thảm thi đấu FLL theo mùa vẽ đúng kích thước thật (cm) nên có tỉ lệ khác
 export const MAP_PX_PER_CM = {
-  fll_bioglow: BIOGLOW_PX_PER_CM
+  fll_bioglow: BIOGLOW_PX_PER_CM,
+  // Thu sa bàn về cỡ bàn FLL (≈236 × 120 cm) để dựng được ngoài thực tế
+  slalom_obstacles: 2.2,
+  fll_challenge: 2.2,
+  wro_smart_city: 2.2,
+  rescue_line: 2.2,
+  // Sa bàn 3D: kiện hàng ≈ 7 cm, bệ ≈ 3 cm, vừa tầm càng nâng của bộ 45678
+  '3d_mission': 3.3
 };
 let activePxPerCm = PX_PER_CM;
 export function setActiveMapScale(mapType) {

@@ -1,3 +1,4 @@
+import { turnParams } from '../utils/drive';
 // =====================================================================================
 // bioglowMissions.js — Chạy ảo 15 nhiệm vụ Robot Game FLL 2026–27 BIOGLOW trên sa bàn 2D
 //
@@ -411,7 +412,7 @@ export function planBlocks(prefix, start, actions) {
     if (Math.abs(d) === 180) {
       // Quay đầu = 2 lần rẽ 90° (khối steering chỉ có tối đa ±100)
       for (let k = 0; k < 2; k++) {
-        out.push({ id: id(), type: 'move_with_steering', params: { steering: 90, steeringText: 'right: 90', value: 1, unit: 'rotations' } });
+        out.push({ id: id(), type: 'move_with_steering', params: turnParams(90) });
       }
       angle = angle + 180;
       return;
@@ -420,7 +421,7 @@ export function planBlocks(prefix, start, actions) {
       out.push({
         id: id(),
         type: 'move_with_steering',
-        params: { steering: d, steeringText: d > 0 ? `right: ${d}` : `left: ${Math.abs(d)}`, value: 1, unit: 'rotations' }
+        params: turnParams(d)
       });
       angle = angle + d;
     }

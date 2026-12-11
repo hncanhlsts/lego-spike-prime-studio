@@ -1,3 +1,10 @@
+import { steeringMotion, outerWheelCm } from './utils/drive';
+const SENSOR_PORTS = {
+  sensor_is_color: { port: 'D', name: 'cảm biến màu' },
+  sensor_is_reflection: { port: 'D', name: 'cảm biến màu' },
+  sensor_is_closer_than: { port: 'E', name: 'cảm biến khoảng cách' },
+  sensor_is_pressed: { port: 'F', name: 'cảm biến lực' }
+};
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Home,
@@ -337,7 +344,7 @@ export default function App() {
   );
   // Tỉ lệ px/cm phụ thuộc sa bàn (thảm FLL theo mùa vẽ đúng kích thước thật) — đặt đồng bộ trong lúc render
   // để Canvas, cảm biến và khối di chuyển luôn dùng cùng một tỉ lệ.
-  setActiveMapScale(mapType);
+  setActiveMapScale(simMode === '3D' ? '3d_mission' : mapType);
   const [scene3DType, setScene3DType] = useState(
     currentLesson.scene3DType || '3d_grab_lift'
   );
@@ -1578,14 +1585,15 @@ export default function App() {
 
       case 'stop_before_obstacle': {
         const dist = finalPose.distanceCm;
-        const goodDist = dist >= 8 && dist <= 32;
+        const maxCm = Number(currentLesson.winParams?.maxCm) || 32;
+        const goodDist = dist >= 8 && dist <= maxCm;
         passed = goodDist && !collisionOccurred;
         reason = passed
           ? `Robot đã dừng trước vật cản ở cự ly an toàn (${Math.round(dist)} cm)!`
           : collisionOccurred
           ? 'Robot đã đâm vào vật cản!'
-          : `Khoảng cách hiện tại: ${Math.round(dist)} cm (yêu cầu trong khoảng 8 - 32 cm).`;
-        criteriaResults.push({ label: 'Dừng cách vật cản 8 - 32 cm', passed: goodDist });
+          : `Khoảng cách hiện tại: ${Math.round(dist)} cm (yêu cầu trong khoảng 8 - ${maxCm} cm).`;
+        criteriaResults.push({ label: `Dừng cách vật cản 8 - ${maxCm} cm`, passed: goodDist });
         criteriaResults.push({ label: 'Không va chạm', passed: !collisionOccurred });
         break;
       }
@@ -1605,12 +1613,22 @@ export default function App() {
       }
 
       case 'cargo_in_zone': {
-        const count = cargoStatusRef.current?.inZoneCount || 0;
-        passed = count >= 1;
+        // Bài phân loại: chỉ tính kiện đúng màu nằm trong ô cùng màu
+        const needColor = currentLesson.winParams?.color;
+        const count = needColor
+          ? (cargoStatusRef.current?.matchedColors || []).filter((c) => c === needColor).length
+          : cargoStatusRef.current?.inZoneCount || 0;
+        // Hàng phải được đặt xuống, không còn nằm trên càng (F7, M5)
+        const stillHolding =
+          ['3d_grab_lift', '3d_drag_drop_sorting'].includes(currentLesson.scene3DType) &&
+          cargoStatusRef.current?.isHolding;
+        passed = count >= 1 && !stillHolding;
         reason = passed
           ? `Đã vận chuyển thành công ${count} kiện hàng vào vùng đích!`
+          : stillHolding
+          ? 'Kiện hàng vẫn còn trên càng — hãy hạ càng để đặt xuống.'
           : 'Chưa có kiện hàng nào được đặt vào vùng đích (Drop Zone).';
-        criteriaResults.push({ label: 'Đặt kiện hàng vào Drop Zone', passed: count >= 1 });
+        criteriaResults.push({ label: 'Đặt kiện hàng vào Drop Zone', passed: count >= 1 && !stillHolding });
         break;
       }
 
@@ -1650,6 +1668,12 @@ export default function App() {
         break;
     }
 
+    if (portErrorsRef.current.size > 0) {
+      for (const msg of portErrorsRef.current) criteriaResults.push({ label: `Cắm đúng cổng: ${msg}`, passed: false });
+      reason = `Sai cổng: ${[...portErrorsRef.current].join('; ')}.`;
+      passed = false;
+    }
+
     // Kiểm tra các KHỐI BẮT BUỘC của đề bài (duyệt cả khối lồng trong C-block và ô điều kiện lục giác)
     const required = Array.isArray(currentLesson.requiredBlocks) ? currentLesson.requiredBlocks : [];
     if (required.length > 0) {
@@ -1684,6 +1708,13 @@ export default function App() {
     return { passed, reason, criteriaResults };
   };
 
+  // Ghi nhận lỗi cắm sai cổng trong lượt chạy hiện tại
+  const portErrorsRef = useRef(new Set());
+  const reportPortError = (msg) => {
+    portErrorsRef.current.add(msg);
+    setStatusLog(`⚠️ Sai cổng: ${msg}`);
+  };
+
   // Đánh giá biểu thức điều kiện Boolean (< >) khi chạy if / if-else / wait-until / repeat-until
   const evaluateBooleanCondition = (condBlock, fallbackParams, pose) => {
     try {
@@ -1703,6 +1734,11 @@ export default function App() {
       }
 
       const cp = condBlock.params || {};
+      const need = SENSOR_PORTS[condBlock.type];
+      if (need && cp.port && cp.port !== need.port) {
+        reportPortError(`cổng ${cp.port} không có ${need.name} (cảm biến này cắm cổng ${need.port})`);
+        return false;
+      }
       switch (condBlock.type) {
         case 'sensor_is_color': {
           const targetColor = String(cp.color || 'RED').toUpperCase();
@@ -1792,6 +1828,8 @@ export default function App() {
     let motorSpeeds = { A: 75, B: 75, C: 75, D: 75, E: 75, F: 75 };
     isContinuousDrivingRef.current = { moving: false, direction: 1, steering: 0 };
     let physicsStepsCount = 0;
+    let driveOk = true; // false khi set movement motors chọn cổng không phải A+B
+    portErrorsRef.current = new Set();
 
     const stepContinuousMovement = (customSteering = null, factor = 1.0) => {
       if (!isContinuousDrivingRef.current.moving && customSteering === null) return false;
@@ -1799,11 +1837,11 @@ export default function App() {
       const steer = customSteering !== null ? customSteering : isContinuousDrivingRef.current.steering;
       const dir = isContinuousDrivingRef.current.direction || 1;
 
-      if (steer !== 0) {
-        pose.angle = Math.round((pose.angle + steer * 0.1 * factor + 360) % 360);
-      }
+      const outerPx = (moveSpeed / 100) * 3.6 * (getPxPerCm() / 1.1) * dir * factor;
+      const motion = steeringMotion(steer, outerPx / getPxPerCm());
+      pose.angle += motion.turnDeg;
       const rad = (pose.angle * Math.PI) / 180;
-      const stepDist = (moveSpeed / 100) * 3.6 * (getPxPerCm() / 1.1) * dir * factor;
+      const stepDist = motion.centerCm * getPxPerCm();
       const nx = Math.max(25, Math.min(495, pose.x + Math.cos(rad) * stepDist));
       const ny = Math.max(25, Math.min(240, pose.y + Math.sin(rad) * stepDist));
 
@@ -1847,6 +1885,18 @@ export default function App() {
         }
 
         const p = block.params || {};
+
+        // Động cơ đơn: cổng D, E, F là cảm biến; tay cần/kẹp nằm ở cổng C
+        if (/^(more_)?motor_/.test(block.type) && ['D', 'E', 'F'].includes(p.port)) {
+          reportPortError(`cổng ${p.port} là cảm biến, không phải động cơ`);
+          await sleep(300);
+          continue;
+        }
+        if (block.type === 'more_motor_go_relative' && p.port !== 'C') {
+          reportPortError(`tay kẹp cắm cổng C, không phải cổng ${p.port}`);
+          await sleep(300);
+          continue;
+        }
 
         switch (block.type) {
           case 'when_program_starts':
@@ -1954,6 +2004,8 @@ export default function App() {
 
           case 'set_movement_motors':
             setStatusLog(`set movement motors to ${p.ports}`);
+            driveOk = p.ports === 'A+B';
+            if (!driveOk) reportPortError(`bánh xe cắm cổng A+B, không phải ${p.ports}`);
             await sleep(150);
             break;
 
@@ -1969,6 +2021,7 @@ export default function App() {
             break;
 
           case 'move_for_duration': {
+            if (!driveOk) { await sleep(200); break; }
             pose.lastSpeed = moveSpeed;
             const sign = p.direction === 'forward' ? 1 : -1;
             const cmDist =
@@ -2018,6 +2071,7 @@ export default function App() {
           }
 
           case 'gyro_move_straight': {
+            if (!driveOk) { await sleep(200); break; }
             // Đi thẳng giữ hướng bằng P-controller. Sa bàn mô phỏng thêm độ lệch bánh xe (như robot thật)
             // để học sinh thấy con quay tự kéo robot về đúng hướng.
             const cmDist = Number(p.value ?? 40);
@@ -2078,22 +2132,38 @@ export default function App() {
           }
 
           case 'move_with_steering': {
-            const turnDeg = Number(p.steering || 90);
-            const steps = 14;
-            const stepAng = turnDeg / steps;
-            setStatusLog(
-              `move [${p.steeringText || `steering ${turnDeg}`}] for ${p.value} ${p.unit}`
-            );
+            if (!driveOk) { await sleep(200); break; }
+            pose.lastSpeed = moveSpeed;
+            const steer = Number(p.steering ?? 30);
+            const outer = outerWheelCm(p.value ?? 10, p.unit || 'rotations', moveSpeed);
+            const m = steeringMotion(steer, outer);
+            const centerPx = m.centerCm * getPxPerCm();
+            const steps = Math.max(14, Math.min(60, Math.round(Math.max(Math.abs(centerPx) / 3, Math.abs(m.turnDeg) / 6))));
+            setStatusLog(`move [${p.steeringText || `steering ${steer}`}] for ${p.value} ${p.unit}`);
             for (let i = 0; i < steps; i++) {
               if (stopFlagRef.current) break;
-              pose.angle += stepAng;
+              pose.angle += m.turnDeg / steps / 2;
+              const rad = (pose.angle * Math.PI) / 180;
+              const nx = Math.max(25, Math.min(495, pose.x + Math.cos(rad) * (centerPx / steps)));
+              const ny = Math.max(25, Math.min(240, pose.y + Math.sin(rad) * (centerPx / steps)));
+              const col = Math.abs(centerPx) > 0 ? findCollision({ x: nx, y: ny }, solids) : null;
+              if (col) {
+                collisionOccurred = true;
+                setStatusLog(`⚠️ Robot va chạm vào ${col.kind === 'wall' ? 'tường chắn' : 'vật cản'}!`);
+                break;
+              }
+              pose.x = nx;
+              pose.y = ny;
+              pose.angle += m.turnDeg / steps / 2;
               const live = computeLiveArenaSensors(pose.x, pose.y, pose.angle);
               pose.distanceCm = live.distanceCm;
+              if (Math.abs(centerPx) > 0) pose.trail = [...pose.trail, { x: pose.x, y: pose.y }];
               setRobotPose({ ...pose });
               setTelemetry((prev) => ({
                 ...prev,
-                gyroYaw: pose.angle - (pose.yawOffset || 0),
-                distanceSensor: { cm: pose.distanceCm }
+                gyroYaw: Math.round(pose.angle - (pose.yawOffset || 0)),
+                distanceSensor: { cm: pose.distanceCm },
+                colorSensor: live.detectedColor || prev.colorSensor
               }));
               await sleep(25);
             }
@@ -2102,6 +2172,7 @@ export default function App() {
 
           case 'start_moving': {
             pose.lastSpeed = moveSpeed;
+            if (!driveOk) { await sleep(200); break; }
             const sign = p.direction === 'backward' ? -1 : 1;
             isContinuousDrivingRef.current = { moving: true, direction: sign, steering: 0 };
             setStatusLog(`start moving ${p.direction === 'backward' ? '↓' : '↑'}`);
@@ -2111,6 +2182,7 @@ export default function App() {
           }
 
           case 'start_moving_steering': {
+            if (!driveOk) { await sleep(200); break; }
             const steer = Number(p.steering ?? 30);
             isContinuousDrivingRef.current = { moving: true, direction: 1, steering: steer };
             setStatusLog(
@@ -2124,12 +2196,14 @@ export default function App() {
           case 'more_movement_tank': {
             const l = Number(p.leftSpeed ?? 50);
             const r = Number(p.rightSpeed ?? 50);
-            const avg = (l + r) / 2;
-            const denom = Math.max(1, Math.abs(l) + Math.abs(r));
-            const steer = Math.round((100 * (l - r)) / denom);
-            moveSpeed = Math.min(100, Math.abs(avg));
+            if (!driveOk) { await sleep(200); break; }
+            // Bánh nhanh hơn là "bánh ngoài": quy về độ lái + tốc độ + chiều
+            const leftFaster = Math.abs(l) >= Math.abs(r);
+            const outer = leftFaster ? l : r;
+            const steer = outer === 0 ? 0 : (leftFaster ? 50 : -50) * (1 - (leftFaster ? r : l) / outer);
+            moveSpeed = Math.min(100, Math.abs(outer));
             pose.lastSpeed = moveSpeed;
-            isContinuousDrivingRef.current = { moving: true, direction: avg < 0 ? -1 : 1, steering: steer };
+            isContinuousDrivingRef.current = { moving: outer !== 0, direction: outer < 0 ? -1 : 1, steering: steer };
             setStatusLog(`start moving at ${l}% / ${r}%`);
             stepContinuousMovement(steer, 1.0);
             await sleep(40);
@@ -2185,7 +2259,7 @@ export default function App() {
 
           case 'set_center_button_light':
             setTelemetry((prev) => ({ ...prev, centerButtonColor: p.color }));
-            setStatusLog(`set Power Button light to ${p.color}`);
+            setStatusLog(`set Center Button light to ${p.color}`);
             await sleep(180);
             break;
 
@@ -2229,9 +2303,10 @@ export default function App() {
               if (stopFlagRef.current) break;
               if (isContinuousDrivingRef.current.moving) {
                 const { direction, steering } = isContinuousDrivingRef.current;
-                if (steering !== 0) pose.angle += steering * 0.08;
+                const motion = steeringMotion(steering, ((moveSpeed / 100) * 3.5 * direction) / getPxPerCm());
+                pose.angle += motion.turnDeg;
                 const rad = (pose.angle * Math.PI) / 180;
-                const step = (moveSpeed / 100) * 3.5 * direction;
+                const step = motion.centerCm * getPxPerCm();
                 const nx = Math.max(25, Math.min(495, pose.x + Math.cos(rad) * step));
                 const ny = Math.max(25, Math.min(240, pose.y + Math.sin(rad) * step));
                 const col = findCollision({ x: nx, y: ny }, solids);
@@ -2480,9 +2555,10 @@ export default function App() {
               guard += 1;
               if (isContinuousDrivingRef.current.moving) {
                 const { direction, steering } = isContinuousDrivingRef.current;
-                if (steering !== 0) pose.angle += steering * 0.08;
+                const motion = steeringMotion(steering, ((moveSpeed / 100) * 3.4 * direction) / getPxPerCm());
+                pose.angle += motion.turnDeg;
                 const rad = (pose.angle * Math.PI) / 180;
-                const step = (moveSpeed / 100) * 3.4 * direction;
+                const step = motion.centerCm * getPxPerCm();
                 const nx = Math.max(25, Math.min(495, pose.x + Math.cos(rad) * step));
                 const ny = Math.max(25, Math.min(240, pose.y + Math.sin(rad) * step));
                 const col = findCollision({ x: nx, y: ny }, solids);

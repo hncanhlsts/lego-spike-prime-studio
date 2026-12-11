@@ -1955,7 +1955,7 @@ export const CURRICULUM_LESSONS = [
     title: 'Bài 3: Điều khiển Xe Robot (Driving Base 1) Vượt Mê Cung',
     mode: '2D',
     mapType: 'maze',
-    objective: 'Dùng nhóm khối hồng Movement: "set movement motors to [A+B]", "move [↑] for (140) [cm]" và "move [right: 90] for (1) [rotations]".',
+    objective: 'Dùng nhóm khối hồng Movement: "set movement motors to [A+B]", "move [↑] for (140) [cm]" và "move [right: 100] for (0.5) [rotations]".',
     steps: [
       'Luôn khai báo cặp động cơ bánh xe bằng khối "set movement motors to [A+B]" (Mục 2.7) và "set yaw angle to 0" (7.13).',
       'Cho xe đi thẳng 140 cm, rẽ phải góc vuông, rồi đi tiếp 110 cm tới ô GOAL.',
@@ -1967,7 +1967,7 @@ export const CURRICULUM_LESSONS = [
       { id: 'b2', type: 'set_movement_speed', params: { speed: 60 } },
       { id: 'b3', type: 'set_yaw_angle_to_0', params: {} },
       { id: 'b4', type: 'move_for_duration', params: { direction: 'forward', value: 140, unit: 'cm' } },
-      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 90', steering: 90, value: 1, unit: 'rotations' } },
+      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 100', steering: 100, value: 0.5, unit: 'rotations' } },
       { id: 'b6', type: 'move_for_duration', params: { direction: 'forward', value: 110, unit: 'cm' } },
       { id: 'b7', type: 'light_matrix_turn_on', params: { pattern: 'YES' } }
     ]
@@ -2069,13 +2069,13 @@ export const CURRICULUM_LESSONS = [
       { id: 'b0', type: 'when_program_starts', params: {} },
       { id: 'b1', type: 'set_movement_motors', params: { ports: 'A+B' } },
       { id: 'b2', type: 'set_movement_speed', params: { speed: 60 } },
-      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -45', steering: -45, value: 1, unit: 'rotations' } },
+      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -100', steering: -100, value: 0.25, unit: 'rotations' } },
       { id: 'b4', type: 'move_for_duration', params: { direction: 'forward', value: 90, unit: 'cm' } },
-      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 90', steering: 90, value: 1, unit: 'rotations' } },
+      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 100', steering: 100, value: 0.5, unit: 'rotations' } },
       { id: 'b6', type: 'move_for_duration', params: { direction: 'forward', value: 130, unit: 'cm' } },
-      { id: 'b7', type: 'move_with_steering', params: { steeringText: 'left: -90', steering: -90, value: 1, unit: 'rotations' } },
+      { id: 'b7', type: 'move_with_steering', params: { steeringText: 'left: -100', steering: -100, value: 0.5, unit: 'rotations' } },
       { id: 'b8', type: 'move_for_duration', params: { direction: 'forward', value: 130, unit: 'cm' } },
-      { id: 'b9', type: 'move_with_steering', params: { steeringText: 'right: 45', steering: 45, value: 1, unit: 'rotations' } },
+      { id: 'b9', type: 'move_with_steering', params: { steeringText: 'right: 100', steering: 100, value: 0.25, unit: 'rotations' } },
       { id: 'b10', type: 'move_for_duration', params: { direction: 'forward', value: 120, unit: 'cm' } }
     ]
   },
@@ -2096,9 +2096,9 @@ export const CURRICULUM_LESSONS = [
       { id: 'b0', type: 'when_program_starts', params: {} },
       { id: 'b1', type: 'set_movement_motors', params: { ports: 'A+B' } },
       { id: 'b2', type: 'move_for_duration', params: { direction: 'forward', value: 160, unit: 'cm' } },
-      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -45', steering: -45, value: 1, unit: 'rotations' } },
+      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -100', steering: -100, value: 0.25, unit: 'rotations' } },
       { id: 'b4', type: 'move_for_duration', params: { direction: 'forward', value: 140, unit: 'cm' } },
-      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 45', steering: 45, value: 1, unit: 'rotations' } },
+      { id: 'b5', type: 'move_with_steering', params: { steeringText: 'right: 100', steering: 100, value: 0.25, unit: 'rotations' } },
       { id: 'b6', type: 'move_for_duration', params: { direction: 'forward', value: 100, unit: 'cm' } },
       { id: 'b7', type: 'light_matrix_turn_on', params: { pattern: 'HEART' } }
     ]
@@ -2205,7 +2205,7 @@ export const CURRICULUM_LESSONS = [
       { id: 'b0', type: 'when_program_starts', params: {} },
       { id: 'b1', type: 'set_movement_motors', params: { ports: 'A+B' } },
       { id: 'b2', type: 'move_for_duration', params: { direction: 'forward', value: 115, unit: 'cm' } },
-      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -90', steering: -90, value: 1, unit: 'rotations' } },
+      { id: 'b3', type: 'move_with_steering', params: { steeringText: 'left: -100', steering: -100, value: 0.5, unit: 'rotations' } },
       { id: 'b4', type: 'move_for_duration', params: { direction: 'forward', value: 85, unit: 'cm' } },
       { id: 'b5', type: 'play_beep_for_seconds', params: { note: 72, seconds: 0.3 } }
     ]
